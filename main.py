@@ -121,7 +121,7 @@ def poly(pts, c):
 
 
 def line(x1, y1, x2, y2, w, c):
-    steps = max(2, int(math.hypot(x2 - x1, y2 - y1) * SS))
+    steps = max(2, int(math.hypot(x2 - x1, y2 - y1) / max(1.0, w / 3)))
     for i in range(steps + 1):
         t = i / steps
         circle(x1 + (x2 - x1) * t, y1 + (y2 - y1) * t, w / 2, c)
@@ -142,20 +142,25 @@ def glow(cx, cy, r, c, strength=0.5):
     """Soft radial light, blended straight into the buffer."""
     x0, x1 = int((cx - r) * SS), int((cx + r) * SS)
     y0, y1 = int((cy - r) * SS), int((cy + r) * SS)
-    for yy in range(max(0, y0), min(CH, y1), 2):
+    for yy in range(max(0, y0), min(CH, y1), 4):
         dy = (yy / SS - cy) / r
-        for xx in range(max(0, x0), min(CW, x1), 2):
+        for xx in range(max(0, x0), min(CW, x1), 4):
             dx = (xx / SS - cx) / r
             d = dx * dx + dy * dy
             if d >= 1:
                 continue
             t = strength * (1 - d) ** 2
-            for oy in (0, 1):
-                for ox in (0, 1):
-                    i = ((yy + oy) * CW + xx + ox) * 3
-                    buf[i] = clamp(buf[i] + (c[0] - buf[i]) * t)
-                    buf[i + 1] = clamp(buf[i + 1] + (c[1] - buf[i + 1]) * t)
-                    buf[i + 2] = clamp(buf[i + 2] + (c[2] - buf[i + 2]) * t)
+            for oy in range(4):
+                if yy + oy >= CH:
+                    break
+                base = ((yy + oy) * CW + xx) * 3
+                for ox in range(4):
+                    if xx + ox >= CW:
+                        break
+                    i = base + ox * 3
+                    buf[i] = int(buf[i] + (c[0] - buf[i]) * t)
+                    buf[i + 1] = int(buf[i + 1] + (c[1] - buf[i + 1]) * t)
+                    buf[i + 2] = int(buf[i + 2] + (c[2] - buf[i + 2]) * t)
 
 
 # tiny 5x7 bitmap font (only the glyphs the signs need) -------------------
@@ -372,7 +377,6 @@ def cat():
     cx = 500
     # tail curling out to the left, flour-dipped tip
     arc_line(cx - 168, 668, 118, 128, 96, 318, 52, CAT)
-    arc_line(cx - 168, 668, 118, 128, 96, 318, 52, CAT)
     for a in (150, 196, 242):
         x = cx - 168 + 118 * math.cos(math.radians(a))
         y = 668 + 128 * math.sin(math.radians(a))
@@ -558,19 +562,21 @@ def finish_light():
     glow(500, 430, 560, (255, 205, 130), 0.16)
     glow(847, 560, 300, OVEN_GLOW, 0.22)
     # vignette
-    for yy in range(0, CH, 2):
-        for xx in range(0, CW, 2):
+    for yy in range(0, CH, 4):
+        for xx in range(0, CW, 4):
             dx = (xx / SS - 512) / 760
             dy = (yy / SS - 512) / 760
             d = dx * dx + dy * dy
             if d > 0.62:
                 t = min(0.42, (d - 0.62) * 0.55)
-                for oy in (0, 1):
-                    for ox in (0, 1):
-                        i = ((yy + oy) * CW + xx + ox) * 3
-                        buf[i] = clamp(buf[i] * (1 - t))
-                        buf[i + 1] = clamp(buf[i + 1] * (1 - t))
-                        buf[i + 2] = clamp(buf[i + 2] * (1 - t))
+                f = 1 - t
+                for oy in range(4):
+                    base = ((yy + oy) * CW + xx) * 3
+                    for ox in range(4):
+                        i = base + ox * 3
+                        buf[i] = int(buf[i] * f)
+                        buf[i + 1] = int(buf[i + 1] * f)
+                        buf[i + 2] = int(buf[i + 2] * f)
 
 
 def render():
